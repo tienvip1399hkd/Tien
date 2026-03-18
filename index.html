@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Game Trắc Nghiệm - Chọn Câu Hỏi & Quà</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #800000;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .glass-card {
+            background: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            width: 100%;
+            max-width: 650px;
+            padding: 2rem;
+            position: relative;
+            border: 4px solid #ffd700;
+            min-height: 550px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .option-btn {
+            transition: all 0.2s ease;
+            border: 2px solid #f1f5f9;
+            cursor: pointer;
+            background: white;
+            text-align: left;
+            padding: 1rem;
+            border-radius: 12px;
+            font-weight: 700;
+            color: #374151;
+            width: 100%;
+            margin-bottom: 0.5rem;
+            line-height: 1.4;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: #800000;
+            background-color: #fff1f2;
+        }
+
+        .option-btn.correct { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #15803d !important; }
+        .option-btn.wrong { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #b91c1c !important; }
+
+        .btn-primary {
+            background-color: #800000;
+            color: white;
+            font-weight: 700;
+            padding: 1rem 2rem;
+            border-radius: 0.75rem;
+            text-transform: uppercase;
+            border: 2px solid #ffd700;
+            cursor: pointer;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .q-box {
+            aspect-ratio: 1;
+            background: #fff;
+            border: 3px solid #ffd700;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #800000;
+            transition: all 0.3s;
+        }
+
+        .q-box:hover {
+            transform: scale(1.1);
+            background: #fffbeb;
+        }
+
+        .q-box.completed {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .gift-box {
+            aspect-ratio: 0.85;
+            background: #fff;
+            border: 2px solid #ffd700;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            padding: 8px;
+            position: relative;
+        }
+
+        .gift-box.opened {
+            cursor: default;
+            background: #fdfdfd;
+            border-color: #e2e8f0;
+            opacity: 0.8;
+        }
+
+        .gift-svg {
+            width: 100%;
+            height: auto;
+            max-width: 60px;
+            margin-bottom: 4px;
+        }
+
+        .box-number {
+            font-weight: 900;
+            color: #800000;
+            font-size: 1rem;
+            margin-top: 2px;
+        }
+
+        .opened .box-number {
+            color: #94a3b8;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="glass-card">
+        <!-- MÀN HÌNH CHỌN SỐ CÂU HỎI -->
+        <div id="selection-screen" class="text-center">
+            <h1 class="text-2xl font-black text-red-900 mb-6 uppercase">Chọn câu hỏi (1-10)</h1>
+            <div class="grid-layout" id="question-grid"></div>
+        </div>
+
+        <!-- MÀN HÌNH NỘI DUNG CÂU HỎI -->
+        <div id="quiz-screen" class="hidden">
+            <div class="flex justify-between items-center mb-4">
+                <span id="question-number-label" class="bg-red-800 text-white px-3 py-1 rounded-full font-bold text-sm"></span>
+            </div>
+            <h2 id="question-text" class="text-xl font-bold text-gray-800 mb-6"></h2>
+            <div id="options-container"></div>
+        </div>
+
+        <!-- MÀN HÌNH CHỌN QUÀ (Sau khi đúng 1 câu) -->
+        <div id="gift-selection-screen" class="hidden text-center">
+            <h3 class="text-2xl font-black text-red-800 mb-2 uppercase">ĐÚNG RỒI!</h3>
+            <p class="text-gray-600 mb-4 font-medium">Chọn 1 hộp quà để xem phần thưởng của bạn:</p>
+            <div class="grid-layout" id="gift-grid"></div>
+            
+            <div id="reward-display" class="hidden mt-6 p-4 bg-yellow-50 rounded-xl border-2 border-dashed border-yellow-400">
+                <p class="text-xl font-bold text-yellow-800" id="reward-text"></p>
+                <button onclick="backToSelection()" class="mt-4 btn-primary py-2 px-6 text-sm">Tiếp tục</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "1. Đâu là \"Hạt nhân\" của khối đại đoàn kết toàn dân tộc?", a: ["Sự đoàn kết giữa các tôn giáo.", "Sự đoàn kết, thống nhất trong Đảng.", "Sự đoàn kết giữa các thế hệ sinh viên.", "Sự hợp tác với các quốc gia khác."], c: 1 },
+            { q: "2. Theo Sơ đồ 5.1, nền tảng của khối đại đoàn kết bao gồm?", a: ["Công nhân và Nông dân.", "Công nhân và Trí thức.", "Công nhân, Nông dân và Trí thức.", "Toàn thể nhân dân yêu nước."], c: 2 },
+            { q: "3. Để xây dựng khối đại đoàn kết, Hồ Chí Minh cho rằng cần có điều kiện gì đối với con người?", a: ["Phải có trình độ học vấn cao.", "Phải có lòng khoan dung, độ lượng.", "Phải có cùng một tôn giáo.", "Phải có địa vị xã hội giống nhau."], c: 1 },
+            { q: "4. Trong làm việc nhóm tại đại học, phương thức nào thể hiện đúng tinh thần \"Hiệp thương dân chủ\"?", a: ["Nhóm trưởng tự quyết định mọi việc.", "Ép buộc các thành viên làm theo ý mình.", "Các thành viên cùng bàn bạc, thảo luận để thống nhất.", "Ai làm phần nấy, không cần trao đổi với nhau."], c: 2 },
+            { q: "5. Điền vào chỗ trống: \"Đoàn kết, đoàn kết, đại đoàn kết. ..., ..., đại ...\"", a: ["Thắng lợi / Thắng lợi / Thắng lợi.", "Thành công / Thành công / Thành công.", "Quyết tâm / Quyết tâm / Quyết tâm.", "Tiến lên / Tiến lên / Tiến lên."], c: 1 },
+            { q: "6. Theo Hồ Chí Minh, điều kiện để xây dựng khối đại đoàn kết toàn dân tộc là:", a: ["Đoàn kết trong Đảng", "Đoàn kết trong Nhà nước", "Đoàn kết trong giai cấp công nhân", "Đoàn kết công - nông"], c: 2 },
+            { q: "7. Một trong những bài học trong chiến lược đoàn kết của Hồ Chí Minh hiện nay là:", a: ["Thực hiện nghiêm túc nguyên tắc tập trung dân chủ trong Mặt trận", "Làm rõ mục tiêu cách mạng là dân giàu, nước mạnh, dân chủ, công bằng, văn minh", "Xây dựng chính sách, pháp luật của Đảng về đại đoàn kết càng chặt chẽ", "Nhà nước tiếp tục là thành viên và là lực lượng lãnh đạo Mặt trận"], c: 1 },
+            { q: "8. Quán triệt tư tưởng HCM về đại đoàn kết: (1) Phải xuất phát từ lợi ích dân tộc mà mở rộng hợp tác quốc tế; (2) Tranh thủ mọi khả năng để phát triển đất nước.", a: ["1,2 sai", "1 sai, 2 đúng", "1,2 đúng", "1 đúng, 2 sai"], c: 2 },
+            { q: "9. Để tiếp tục tăng cường khối đại đoàn kết trong thời gian tới, vấn đề cơ bản cần thực hiện là:", a: ["Tiếp tục thực hiện nguyên tắc tập trung dân chủ trong Mặt trận", "Nhà nước tiếp tục là thành viên và là lực lượng lãnh đạo Mặt trận", "Xây dựng chính sách, pháp luật của Đảng về đại đoàn kết càng chặt chẽ", "Giải quyết tốt quan hệ lợi ích giữa các giai cấp, tầng lớp xã hội"], c: 2 },
+            { q: "10. Một trong những phương hướng Đại hội XII (2016) đề ra để phát huy sức mạnh đoàn kết là:", a: ["Phát huy mạnh mẽ mọi nguồn lực, tiềm năng sáng tạo của nhân dân để xây dựng và bảo vệ Tổ quốc", "Thực hiện nghiêm túc nguyên tắc tập trung dân chủ", "Nhà nước vừa là thành viên, vừa là lực lượng lãnh đạo Mặt trận", "Vừa đoàn kết, vừa kháng chiến"], c: 0 }
+        ];
+
+        // Phần quà cố định theo vị trí ô quà (10 ô quà)
+        const giftRewards = [
+            "2 ⭐", "1 Bánh ChocoPie + 1 ⭐", "2 ⭐", "2 ⭐", "1 Bánh ChocoPie + 1 ⭐",
+            "1 Bánh ChocoPie + 1 ⭐", "1 Bánh ChocoPie + 1 ⭐", "2 ⭐", "2 ⭐", "1 Bánh ChocoPie + 1 ⭐"
+        ];
+
+        let completedQuestions = new Set();
+        let openedGifts = new Set();
+        let currentQuestionIndex = null;
+
+        const SVG_CLOSED = `<svg class="gift-svg" viewBox="0 0 100 100"><rect x="20" y="40" width="60" height="45" fill="#e53e3e" rx="4" /><rect x="15" y="30" width="70" height="15" fill="#f56565" rx="2" /><rect x="45" y="30" width="10" height="55" fill="#f6e05e" /><path d="M50 30 C30 10 20 30 50 30 C80 10 70 30 50 30" fill="none" stroke="#f6e05e" stroke-width="6" /></svg>`;
+        const SVG_OPENED = `<svg class="gift-svg" viewBox="0 0 100 100"><path d="M20 20 l2 2 l-2 2 l2 -2 Z" fill="#f6e05e" /><circle cx="30" cy="15" r="2" fill="#f6e05e" /><rect x="20" y="55" width="60" height="35" fill="#c53030" rx="4" /><rect x="45" y="55" width="10" height="35" fill="#ecc94b" /><g transform="translate(0, -15) rotate(-15, 50, 40)"><rect x="15" y="35" width="70" height="15" fill="#f56565" rx="2" /><rect x="45" y="35" width="10" height="15" fill="#ecc94b" /><path d="M50 35 C30 15 20 35 50 35 C80 15 70 35 50 35" fill="none" stroke="#ecc94b" stroke-width="6" /></g></svg>`;
+
+        function initQuestionGrid() {
+            const grid = document.getElementById('question-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const box = document.createElement('div');
+                box.className = `q-box ${completedQuestions.has(i) ? 'completed' : ''}`;
+                box.innerText = i + 1;
+                box.onclick = () => startQuestion(i);
+                grid.appendChild(box);
+            }
+        }
+
+        function initGiftGrid() {
+            const grid = document.getElementById('gift-grid');
+            grid.innerHTML = '';
+            document.getElementById('reward-display').classList.add('hidden');
+            for (let i = 0; i < 10; i++) {
+                const isOpened = openedGifts.has(i);
+                const box = document.createElement('div');
+                box.className = `gift-box ${isOpened ? 'opened' : ''}`;
+                box.innerHTML = `
+                    ${isOpened ? SVG_OPENED : SVG_CLOSED}
+                    <span class="box-number">${i + 1}</span>
+                `;
+                if (!isOpened) {
+                    box.onclick = () => openGift(i, box);
+                }
+                grid.appendChild(box);
+            }
+        }
+
+        function startQuestion(index) {
+            currentQuestionIndex = index;
+            showScreen('quiz-screen');
+            const qData = questions[index];
+            document.getElementById('question-number-label').innerText = `Câu số ${index + 1}`;
+            document.getElementById('question-text').innerText = qData.q;
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            qData.a.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn";
+                btn.innerText = opt;
+                btn.onclick = (e) => {
+                    if (i === qData.c) {
+                        e.target.classList.add('correct');
+                        setTimeout(() => {
+                            initGiftGrid();
+                            showScreen('gift-selection-screen');
+                        }, 600);
+                    } else {
+                        e.target.classList.add('wrong');
+                        e.target.disabled = true;
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function openGift(index, element) {
+            openedGifts.add(index);
+            element.classList.add('opened');
+            // Cập nhật lại nội dung khi mở để giữ số thứ tự
+            element.innerHTML = `
+                ${SVG_OPENED}
+                <span class="box-number">${index + 1}</span>
+            `;
+            document.getElementById('reward-text').innerText = `PHẦN QUÀ: ${giftRewards[index]}`;
+            document.getElementById('reward-display').classList.remove('hidden');
+            document.querySelectorAll('.gift-box').forEach(b => b.style.pointerEvents = 'none');
+        }
+
+        function backToSelection() {
+            completedQuestions.add(currentQuestionIndex);
+            showScreen('selection-screen');
+            initQuestionGrid();
+        }
+
+        function showScreen(id) {
+            ['selection-screen', 'quiz-screen', 'gift-selection-screen'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        initQuestionGrid();
+    </script>
+</body>
+</html>
